@@ -1,4 +1,4 @@
-const CACHE_NAME = 'tennis-court-v4-date-fix';
+const CACHE_NAME = 'tennis-court-v5-ghpages';
 const urlsToCache = [
     './',
     './index.html',
@@ -6,54 +6,45 @@ const urlsToCache = [
     './script.js',
     './manifest.json',
     './icon.svg',
+    './tennis-icon.png',
     'https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css'
 ];
 
-// Install event
 self.addEventListener('install', event => {
     event.waitUntil(
-        caches.open(CACHE_NAME)
-            .then(cache => {
-                return cache.addAll(urlsToCache);
-            })
+        caches.open(CACHE_NAME).then(cache => cache.addAll(urlsToCache))
     );
-    // Force the waiting service worker to become the active service worker
     self.skipWaiting();
 });
 
-// Fetch event - Network first for dynamic files, cache first for static assets
 self.addEventListener('fetch', event => {
     const url = new URL(event.request.url);
 
-    // Use network-first strategy for HTML and JS to always get fresh content
-    if (url.pathname.endsWith('.html') || url.pathname.endsWith('.js') || url.pathname.endsWith('/')) {
+    if (
+        url.pathname.endsWith('.html') ||
+        url.pathname.endsWith('.js') ||
+        url.pathname.endsWith('/')
+    ) {
         event.respondWith(
             fetch(event.request)
                 .then(response => {
-                    // Update cache with fresh content
                     const responseClone = response.clone();
                     caches.open(CACHE_NAME).then(cache => {
                         cache.put(event.request, responseClone);
                     });
                     return response;
                 })
-                .catch(() => {
-                    // Fallback to cache if network fails
-                    return caches.match(event.request);
-                })
+                .catch(() => caches.match(event.request))
         );
     } else {
-        // Cache-first for CSS, images, fonts, and external resources
         event.respondWith(
-            caches.match(event.request)
-                .then(response => {
-                    return response || fetch(event.request);
-                })
+            caches.match(event.request).then(response => {
+                return response || fetch(event.request);
+            })
         );
     }
 });
 
-// Activate event
 self.addEventListener('activate', event => {
     event.waitUntil(
         caches.keys().then(cacheNames => {
@@ -64,6 +55,6 @@ self.addEventListener('activate', event => {
                     }
                 })
             );
-        })
+        }).then(() => self.clients.claim())
     );
 });
