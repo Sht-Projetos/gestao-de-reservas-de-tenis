@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Status das Quadras - Visualização</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #003DA5 0%, #0066CC 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+        }
+
+        header {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            text-align: center;
+        }
+
+        header h1 {
+            color: #003DA5;
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        .info {
+            color: #666;
+            font-size: 1rem;
+        }
+
+        .time-display {
+            background: #FFD700;
+            color: #003DA5;
+            padding: 10px 20px;
+            border-radius: 5px;
+            font-weight: bold;
+            display: inline-block;
+            margin-top: 10px;
+        }
+
+        .courts-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+
+        .court-card {
+            background: white;
+            border-radius: 10px;
+            padding: 20px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+            transition: transform 0.2s;
+        }
+
+        .court-card:hover {
+            transform: translateY(-5px);
+        }
+
+        .court-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+
+        .court-number {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #003DA5;
+        }
+
+        .court-status {
+            padding: 5px 15px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        .status-free {
+            background-color: #4CAF50;
+            color: white;
+        }
+
+        .status-occupied {
+            background-color: #f44336;
+            color: white;
+        }
+
+        .status-rain {
+            background-color: #2196F3;
+            color: white;
+        }
+
+        .status-maintenance {
+            background-color: #FF9800;
+            color: white;
+        }
+
+        .court-info {
+            color: #666;
+            font-size: 0.9rem;
+            line-height: 1.6;
+        }
+
+        .court-info strong {
+            color: #003DA5;
+        }
+
+        .no-data {
+            background: white;
+            padding: 40px;
+            border-radius: 10px;
+            text-align: center;
+            color: #666;
+            font-size: 1.2rem;
+        }
+
+        .refresh-info {
+            background: rgba(255, 255, 255, 0.9);
+            padding: 10px 20px;
+            border-radius: 5px;
+            text-align: center;
+            margin-bottom: 20px;
+            color: #003DA5;
+            font-size: 0.9rem;
+        }
+
+        @media (max-width: 768px) {
+            header h1 {
+                font-size: 1.5rem;
+            }
+
+            .courts-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1><i class="fas fa-tennis-ball"></i> Status das Quadras de Tênis</h1>
+            <div class="info">
+                <div id="operatorInfo"></div>
+                <div class="time-display" id="currentTime"></div>
+            </div>
+        </header>
+
+        <div class="refresh-info">
+            <i class="fas fa-sync-alt"></i> Atualização automática a cada 5 segundos
+        </div>
+
+        <div id="courtsContainer"></div>
+    </div>
+
+    <script>
+        class CourtDisplay {
+            constructor() {
+                this.currentDate = new Date().toLocaleDateString("pt-BR");
+                this.init();
+            }
+
+            init() {
+                this.loadAndDisplay();
+                this.updateCurrentTime();
+                
+                // Auto refresh every 5 seconds
+                setInterval(() => {
+                    this.loadAndDisplay();
+                }, 5000);
+
+                // Update time every second
+                setInterval(() => {
+                    this.updateCurrentTime();
+                }, 1000);
+                
+                // Listen for storage events to sync across tabs
+                window.addEventListener('storage', (e) => {
+                    if (e.key && e.key.startsWith('tennis_app_')) {
+                        this.loadAndDisplay();
+                    }
+                });
+            }
+
+            updateCurrentTime() {
+                const now = new Date();
+                const timeString = now.toLocaleTimeString('pt-BR', { 
+                    hour: '2-digit', 
+                    minute: '2-digit',
+                    second: '2-digit'
+                });
+                document.getElementById('currentTime').textContent = timeString;
+            }
+
+            loadAndDisplay() {
+                const data = this.getTodayDataFromLocalStorage();
+                
+                if (!data || !data.courts) {
+                    this.showNoData();
+                    return;
+                }
+
+                this.displayOperatorInfo(data);
+                this.displayCourts(data.courts, data.reservations || []);
+            }
+
+            getTodayDataFromLocalStorage() {
+                try {
+                    // Get data from localStorage (same key used by main app)
+                    const data = localStorage.getItem(`tennis_app_${this.currentDate}`);
+                    return data ? JSON.parse(data) : null;
+                } catch (error) {
+                    console.error('Erro ao buscar dados do localStorage:', error);
+                    return null;
+                }
+            }
+
+            displayOperatorInfo(data) {
+                const operatorInfo = document.getElementById('operatorInfo');
+                operatorInfo.innerHTML = `
+                    <strong>Operador:</strong> ${data.operator} | 
+                    <strong>Data:</strong> ${this.currentDate}
+                `;
+            }
+
+            displayCourts(courts, reservations) {
+                const container = document.getElementById('courtsContainer');
+                
+                if (!courts || courts.length === 0) {
+                    this.showNoData();
+                    return;
+                }
+
+                const courtsHTML = courts.map(court => {
+                    const activeReservation = this.getActiveReservation(court.number, reservations);
+                    return this.createCourtCard(court, activeReservation);
+                }).join('');
+
+                container.innerHTML = `<div class="courts-grid">${courtsHTML}</div>`;
+            }
+
+            getActiveReservation(courtNumber, reservations) {
+                const now = new Date();
+                const currentTime = now.toLocaleTimeString('pt-BR', { 
+                    hour: '2-digit', 
+                    minute: '2-digit' 
+                });
+
+                return reservations.find(res => 
+                    res.courtNumber === courtNumber && 
+                    res.status === 'ativo' &&
+                    currentTime >= res.startTime &&
+                    currentTime <= res.endTime
+                );
+            }
+
+            createCourtCard(court, activeReservation) {
+                const statusText = this.getStatusText(court.status);
+                const statusClass = `status-${court.status}`;
+
+                let infoHTML = '';
+                
+                if (activeReservation) {
+                    const players = [
+                        activeReservation.player1,
+                        activeReservation.player2,
+                        activeReservation.player3,
+                        activeReservation.player4
+                    ].filter(p => p && p.trim() !== '').join(', ');
+
+                    infoHTML = `
+                        <div class="court-info">
+                            <div><strong>Jogadores:</strong> ${players}</div>
+                            <div><strong>Horário:</strong> ${activeReservation.startTime} - ${activeReservation.endTime}</div>
+                            <div><strong>Duração:</strong> ${activeReservation.duration} min</div>
+                        </div>
+                    `;
+                }
+
+                return `
+                    <div class="court-card">
+                        <div class="court-header">
+                            <div class="court-number">Quadra ${court.number}</div>
+                            <div class="court-status ${statusClass}">${statusText}</div>
+                        </div>
+                        ${infoHTML}
+                    </div>
+                `;
+            }
+
+            getStatusText(status) {
+                const statusMap = {
+                    'free': 'Livre',
+                    'occupied': 'Ocupada',
+                    'rain': 'Chuva',
+                    'maintenance': 'Manutenção'
+                };
+                return statusMap[status] || status;
+            }
+
+            showNoData() {
+                const container = document.getElementById('courtsContainer');
+                container.innerHTML = `
+                    <div class="no-data">
+                        <i class="fas fa-info-circle" style="font-size: 3rem; color: #003DA5; margin-bottom: 20px;"></i>
+                        <p>Nenhum dado disponível para hoje.</p>
+                        <p style="margin-top: 10px; font-size: 0.9rem;">
+                            O operador ainda não iniciou o dia no sistema principal.
+                        </p>
+                    </div>
+                `;
+                
+                document.getElementById('operatorInfo').textContent = 
+                    `Data: ${this.currentDate} - Aguardando início do dia`;
+            }
+        }
+
+        // Initialize display
+        new CourtDisplay();
+    </script>
+</body>
+</html>

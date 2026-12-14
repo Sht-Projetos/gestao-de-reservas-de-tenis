@@ -1,0 +1,324 @@
+<!doctype html>
+<html lang="pt-BR">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Gestão de Reservas de Tênis</title>
+
+        <!-- PWA Meta Tags -->
+        <meta name="theme-color" content="#003DA5" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+        <meta name="apple-mobile-web-app-title" content="Tennis Court" />
+        <meta name="mobile-web-app-capable" content="yes" />
+
+        <!-- PWA Links -->
+        <link rel="manifest" href="./manifest.json" />
+        <link rel="apple-touch-icon" href="./tennis-icon.png" sizes="180x180" />
+        <link rel="icon" href="./tennis-icon.png" type="image/png" />
+        <link rel="shortcut icon" href="./tennis-icon.png" />
+
+        <link rel="stylesheet" href="styles.css" />
+        <link
+            href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css"
+            rel="stylesheet"
+        />
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    </head>
+    <body>
+        <!-- Daily Setup Modal -->
+        <div id="setupModal" class="modal">
+            <div class="modal-content">
+                <h2>Configuração do Dia</h2>
+                <form id="setupForm">
+                    <div class="form-group">
+                        <label for="operatorName">Nome do Operador:</label>
+                        <input type="text" id="operatorName" required />
+                    </div>
+                    <div class="form-group">
+                        <label for="courtCount">Número de Quadras:</label>
+                        <select id="courtCount" required>
+                            <option value="">Selecione...</option>
+                            <option value="4">4 Quadras</option>
+                            <option value="7">7 Quadras</option>
+                            <option value="custom">Outro número</option>
+                        </select>
+                    </div>
+                    <div
+                        class="form-group"
+                        id="customCourtGroup"
+                        style="display: none"
+                    >
+                        <label for="customCourtCount"
+                            >Número personalizado:</label
+                        >
+                        <input
+                            type="number"
+                            id="customCourtCount"
+                            min="1"
+                            max="20"
+                        />
+                    </div>
+                    <button type="submit" class="btn btn-primary">
+                        Iniciar Dia
+                    </button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Main Application -->
+        <div id="app" style="display: none">
+            <header>
+                <h1>
+                    <i class="fas fa-tennis-ball"></i> Gestão de Reservas -
+                    Tênis
+                </h1>
+                <div class="operator-info">
+                    <span
+                        >Operador: <strong id="currentOperator"></strong
+                    ></span>
+                    <span>Data: <strong id="currentDate"></strong></span>
+                    <span>Hora: <strong id="currentTime"></strong></span>
+                    <button id="generateReportBtn" class="btn btn-report">
+                        <i class="fas fa-file-excel"></i> Relatório Excel
+                    </button>
+                    <button id="resetDayBtn" class="btn btn-secondary">
+                        Novo Dia
+                    </button>
+                </div>
+            </header>
+
+            <main class="main-container">
+                <!-- Section 1: Court Status -->
+                <section class="court-status-section">
+                    <h2>
+                        <i class="fas fa-table-tennis"></i> Status das Quadras
+                    </h2>
+                    <div class="courts-grid" id="courtsGrid">
+                        <!-- Courts will be dynamically generated -->
+                    </div>
+                    <div class="status-legend">
+                        <div class="legend-item">
+                            <span class="status-indicator free"></span>
+                            <span>Livre</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="status-indicator occupied"></span>
+                            <span>Ocupada</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="status-indicator rain"></span>
+                            <span>Chuva</span>
+                        </div>
+                        <div class="legend-item">
+                            <span class="status-indicator maintenance"></span>
+                            <span>Manutenção</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Section 2: New Reservation -->
+                <section class="new-reservation-section">
+                    <h2><i class="fas fa-plus-circle"></i> Nova Reserva</h2>
+                    <form id="reservationForm">
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="player1">Jogador 1:</label>
+                                <input
+                                    type="text"
+                                    id="player1"
+                                    placeholder="Nome Sobrenome"
+                                    required
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label for="player2">Jogador 2:</label>
+                                <input
+                                    type="text"
+                                    id="player2"
+                                    placeholder="Nome Sobrenome"
+                                    required
+                                />
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="player3"
+                                    >Jogador 3 (para dupla):</label
+                                >
+                                <input
+                                    type="text"
+                                    id="player3"
+                                    placeholder="Nome Sobrenome"
+                                />
+                            </div>
+                            <div class="form-group">
+                                <label for="player4"
+                                    >Jogador 4 (para dupla):</label
+                                >
+                                <input
+                                    type="text"
+                                    id="player4"
+                                    placeholder="Nome Sobrenome"
+                                />
+                            </div>
+                        </div>
+                        <div class="form-row">
+                            <div class="form-group">
+                                <label for="courtNumber">Quadra:</label>
+                                <select id="courtNumber" required>
+                                    <option value="">
+                                        Selecione a quadra...
+                                    </option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="startTime"
+                                    >Horário de Início:</label
+                                >
+                                <input type="time" id="startTime" required />
+                            </div>
+                            <div class="form-group">
+                                <label for="duration">Duração do Jogo:</label>
+                                <select id="duration" required>
+                                    <option value="">Selecione...</option>
+                                    <option value="60">60 minutos</option>
+                                    <option value="90">90 minutos</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label>
+                                <input type="checkbox" id="noWait" /> Não houve
+                                espera
+                                <span
+                                    class="info-icon"
+                                    onclick="showNoWaitInfo()"
+                                    title="Clique para mais informações"
+                                >
+                                    <i class="fas fa-info-circle"></i>
+                                </span>
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-primary">
+                            <i class="fas fa-save"></i> Criar Reserva
+                        </button>
+                        <button
+                            type="button"
+                            id="cancelEditBtn"
+                            class="btn btn-secondary"
+                            style="display: none"
+                        >
+                            <i class="fas fa-times"></i> Cancelar Edição
+                        </button>
+                    </form>
+                </section>
+
+                <!-- Section 3: Reservations List -->
+                <section class="reservations-list-section">
+                    <h2><i class="fas fa-list"></i> Reservas do Dia</h2>
+                    <div class="reservations-list" id="reservationsList">
+                        <!-- Reservations will be dynamically generated -->
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- Court Status Change Modal -->
+        <div id="courtStatusModal" class="modal">
+            <div class="modal-content">
+                <h3>
+                    Alterar Status da Quadra <span id="modalCourtNumber"></span>
+                </h3>
+                <p id="modalStatusText">
+                    Selecione o novo status para a quadra:
+                </p>
+                <div class="status-buttons">
+                    <button class="btn status-btn rain" data-status="rain">
+                        <i class="fas fa-cloud-rain"></i> Chuva
+                    </button>
+                    <button
+                        class="btn status-btn maintenance"
+                        data-status="maintenance"
+                    >
+                        <i class="fas fa-tools"></i> Manutenção
+                    </button>
+                    <button
+                        class="btn btn-success"
+                        id="endMaintenanceBtn"
+                        onclick="endMaintenance()"
+                        style="display: none"
+                    >
+                        <i class="fas fa-check"></i> Fim da Manutenção
+                    </button>
+                </div>
+                <button
+                    class="btn btn-secondary"
+                    onclick="closeCourtStatusModal()"
+                >
+                    Cancelar
+                </button>
+            </div>
+        </div>
+
+        <!-- Rain Resume Modal -->
+        <div id="rainResumeModal" class="modal">
+            <div class="modal-content">
+                <h3>
+                    Quadra <span id="rainModalCourtNumber"></span> - Jogo
+                    Pausado
+                </h3>
+                <p>O jogo está pausado devido à chuva. Deseja retomar?</p>
+                <div class="resume-buttons">
+                    <button class="btn btn-success" id="resumeGameBtn">
+                        <i class="fas fa-play"></i> Retomar Jogo
+                    </button>
+                    <button
+                        class="btn btn-secondary"
+                        onclick="closeRainResumeModal()"
+                    >
+                        Cancelar
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- No Wait Info Modal -->
+        <div id="noWaitInfoModal" class="modal">
+            <div class="modal-content">
+                <h3>
+                    <i class="fas fa-info-circle"></i> Informação: "Não houve
+                    espera"
+                </h3>
+                <p>
+                    Este botão influenciará somente nas estatísticas de tempo
+                    médio de espera.
+                </p>
+                <p>
+                    Quando marcado, este jogo não será considerado no cálculo do
+                    tempo médio de espera dos jogadores.
+                </p>
+                <button
+                    class="btn btn-primary"
+                    onclick="closeNoWaitInfoModal()"
+                >
+                    <i class="fas fa-check"></i> Entendi
+                </button>
+            </div>
+        </div>
+        <script src="script.js"></script>
+        <script>
+            // Register Service Worker for PWA functionality
+            if ('serviceWorker' in navigator) {
+                window.addEventListener('load', function() {
+                    navigator.serviceWorker.register('./sw.js')
+                        .then(function(registration) {
+                            console.log('ServiceWorker registration successful');
+                        }, function(err) {
+                            console.log('ServiceWorker registration failed: ', err);
+                        });
+                });
+            }
+        </script>
+    </body>
+</html>
